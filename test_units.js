@@ -121,6 +121,20 @@ game.overloveTimer = 0; game.overloveCd = 0; game.pressure = 1;
 game._triggerOverlove();
 check('overlove mode engages', game.overloveTimer > 0);
 
+// --- Lost State capture + recovery ---
+game.startGame(); game.state = 'play'; game.dialogue = null;
+const L2 = game.lou, E2 = game.elias;
+L2.invTimer = 0; L2.dashTimer = 0; L2.recoverGrace = 0; L2.lostState = false;
+check('enterLost engages Lost State', L2.enterLost() === true && L2.lostState === true);
+check('Lost State shows singe visual', L2.isSinge === true);
+check('cannot re-enter Lost State while already lost', L2.enterLost() === false);
+game._recoverLou();
+check('recovery exits Lost State', L2.lostState === false);
+check('recovery grants brief grace', L2.recoverGrace > 0);
+check('grace blocks immediate re-capture', L2.enterLost() === false);
+L2.recoverGrace = 0;
+check('after grace, Lost State can trigger again', L2.enterLost() === true);
+
 // --- one-way platform: pass up through, land on top ---
 const plat = { x: 0, y: 100, w: 100, h: 18, oneWay: true };
 const up = { x: 40, y: 120, w: 20, h: 20, vx: 0, vy: -1800, onGround: false }; // rising into platform

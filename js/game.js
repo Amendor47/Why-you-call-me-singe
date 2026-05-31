@@ -19,6 +19,10 @@ const BANANA_LINES = ['LOU WHY?', 'THIS IS NOT LOVE.', 'You weaponize banana aga
 // little dynamic gameplay barks
 const ELIAS_BARKS = ['wait!', 'Lou!', 'come back ❤️', 'I only fold for you', 'destiny!', 'one selfie?', 'why you run?'];
 const LOU_BARKS = ['nope', 'too much', 'breathe, Elias', 'it was a joke', 'leave me my croissant'];
+// over-emotional, harmless lines while Lou is in the Lost State
+const LOST_LINES = ['I finally found you…', "Please don't disconnect…", 'let me help! I fold!', 'are you live? say hi to chat', 'stay just a little…', "don't ban me 🥺"];
+// stylized chat reactions that drift by in calm zones
+const CHAT_MSGS = ['Lou run!! 🏃', 'KEKW', 'monkaS', 'not Elias again 💀', 'W stream', 'PauseChamp', 'he folded HER HOODIE', 'mods?? 😭', '<3 <3 <3', 'GIGACHAD elias', 'touch grass elias'];
 
 class Game {
   constructor(ctx) {
@@ -196,13 +200,26 @@ class Game {
     for (const z of (lv.dreamZones || [])) if (lou.cx > z.x0 && lou.cx < z.x1) inDream = true;
     lou.gravityScale = inDream ? 0.5 : 1;
 
-    // actions
-    if (Input.consume('dash')) { if (lou.tryDash()) { Audio2.sfx('dash'); this.shake = 3; this.bark('lou', '!', lou); } }
-    if (Input.consume('banana')) {
-      const b = lou.tryThrowBanana();
-      if (b) { this.bananas.push(b); this.stats.bananas++; Audio2.sfx('banana'); }
+    const lost = lou.lostState;
+
+    if (lost) {
+      // Lost State recovery: mash any control to "shake off" Elias's over-attention
+      let tapped = false;
+      for (const a of ['jump', 'left', 'right', 'banana', 'dash']) if (Input.consume(a)) tapped = true;
+      if (tapped) { lou.recovery += 0.16; this.fx.sparkle(lou.cx, lou.cy - 18, 3, '#ffd166'); }
+      lou.recovery += dt * 0.22;            // gentle auto-progress — never a hard fail
+      lou.lostTime += dt;
+      if (Math.random() < 0.04) this.fx.dissolve(lou.cx + Util.rand(-20, 20), lou.cy - 26, Util.pick(['?', '!', '💫', '🐒']));
+      if (lou.recovery >= 1 || lou.lostTime > 4.5) this._recoverLou();
+    } else {
+      // actions
+      if (Input.consume('dash')) { if (lou.tryDash()) { Audio2.sfx('dash'); this.shake = 3; this.bark('lou', '!', lou); } }
+      if (Input.consume('banana')) {
+        const b = lou.tryThrowBanana();
+        if (b) { this.bananas.push(b); this.stats.bananas++; Audio2.sfx('banana'); }
+      }
+      if (Input.consume('joke')) this._trySecondDegree();
     }
-    if (Input.consume('joke')) this._trySecondDegree();
 
     lou.update(dt, this.solids, true);
     if (lou.onGround && lou.y < GY + 10) this.lastSafe = { x: lou.x, y: lou.y - 4 };
@@ -243,9 +260,16 @@ class Game {
       elias.maxSpeed = ov ? 460 : 380;
     }
 
-    // ---- Elias ----
-    if (elias) {
-      const before = elias.state;
+    // ---- Elias during Lost State: fawns nearby, harmless & over-emotional ----
+    if (elias && lost) {
+      elias.hoverNear(lou, dt, this.solids);
+      elias.catchCooldown = 0.4;          // never re-catches while she recovers
+      if (Math.random() < 0.018) this.bark('elias', Util.pick(LOST_LINES), elias);
+      if (Math.random() < 0.22) this.fx.hearts(elias.cx, elias.y + 18, 1);
+    }
+
+    // ---- Elias (normal chase) ----
+    if (elias && !lost) {
       elias.update(dt, this.solids, lou, {
         emitEmoji: (e) => this._throwEmoji(e),
         onEliasTrip: (e) => { this.bark('elias', Util.pick(['oof', 'my knee!', 'I am okay!']), e); this.fx.dust(e.cx, e.y + e.h, 10); this.shake = 5; },
@@ -261,19 +285,19 @@ class Game {
       // occasional desperate bark while chasing
       if ((elias.state === 'reach' || elias.state === 'overlove') && Math.random() < 0.01) this.bark('elias', Util.pick(ELIAS_BARKS), elias);
 
-      // catch
+      // catch -> Lost State
       if (Util.aabb(lou, elias) && elias.catchCooldown <= 0 && !elias.incapacitated) {
         if (lou.invincible || lou.dashing) {
           elias.stun(elias.dir); elias.catchCooldown = 0.6;
           this.fx.hearts(elias.cx, elias.y + 20, 5); this.fx.sparkle(elias.cx, elias.y + 20, 6);
-        } else if (lou.becomeSinge()) {
+        } else if (lou.enterLost()) {
           this.stats.catches++;
-          elias.x -= elias.dir * 210; elias.vy = -260; elias.catchCooldown = 1.8;
+          elias.catchCooldown = 0.5;      // stays near to fawn over her (no big knockback)
           this.shake = 10; Audio2.sfx('singe');
-          this.popup('NOW YOU ARE MY SINGE', { size: 40, color: '#ffd166', life: 2.0 });
-          this.bark('elias', 'mine! 🐒', elias);
+          this.popup('NOW YOU ARE MY SINGE 🐒', { size: 38, color: '#ffd166', life: 1.8 });
+          this.bark('elias', Util.pick(['I finally found you…', "Please don't disconnect…"]), elias);
           this.fx.poof(lou.cx, lou.cy, '#9a6a3f');
-          this.pressure = Math.max(0, this.pressure - 0.4);
+          this.zoomTarget = 1.32;          // intimate close-up
         }
       }
     }
@@ -341,8 +365,12 @@ class Game {
 
     this._followCamera(dt);
 
+    // streamer chat reactions drift by in calm moments
+    this._updateStreamerChat(dt, lost);
+
     // dynamic music + zoom + vignette from emotion
-    if (this.overloveTimer > 0) { this.setMood('overlove'); this.zoomTarget = 1.16; this.vignette = Util.approach(this.vignette, 0.55, 0.1); }
+    if (lost) { this.setMood('ending'); this.zoomTarget = 1.32; this.vignette = Util.approach(this.vignette, 0.45, 0.12); } // intimate, tender-comedic
+    else if (this.overloveTimer > 0) { this.setMood('overlove'); this.zoomTarget = 1.16; this.vignette = Util.approach(this.vignette, 0.55, 0.1); }
     else if (lou.invincible) { this.setMood('chicken'); this.zoomTarget = 1.05; this.vignette = Util.approach(this.vignette, 0.12, 0.08); }
     else if (inDream) { this.setMood('dream'); this.zoomTarget = 1.0; this.vignette = Util.approach(this.vignette, 0.05, 0.06); }
     else if (this.pressure > 0.25) { this.setMood('chase'); this.zoomTarget = 1 + this.pressure * 0.1; this.vignette = Util.approach(this.vignette, this.pressure * 0.4, 0.08); }
@@ -374,6 +402,43 @@ class Game {
     this.shake = 14; this.flash = 0.4;
     // emoji flood
     if (this.elias) for (let k = 0; k < 6; k++) this._throwEmoji(this.elias, true);
+  }
+
+  // minimal streamer flavour: chat reactions float by when things are calm
+  _updateStreamerChat(dt, lost) {
+    if (this._chatTimer == null) this._chatTimer = 2;
+    this._chatTimer -= dt;
+    const calm = !lost && this.pressure < 0.25 && this.overloveTimer <= 0;
+    if (this._chatTimer <= 0) {
+      this._chatTimer = Util.rand(2.4, 4.5);
+      if (calm && this.lou) {
+        // a stylized chat message drifts up near the top of the view
+        const x = this.cam.x + Util.rand(W * 0.15, W * 0.85);
+        this.fx.dissolve(x, this.cam.y + Util.rand(70, 150), Util.pick(CHAT_MSGS));
+        // Elias occasionally reacts to her being live
+        if (this.elias && Math.random() < 0.4) this.bark('elias', Util.pick(['say hi to chat? 🥺', 'am I on stream?', 'I subscribed 12 times']), this.elias);
+      }
+    }
+  }
+
+  // exit Lost State: resume normal play, give breathing room
+  _recoverLou() {
+    this.lou.exitLost();
+    Audio2.sfx('pickup');
+    this.popup('SHOOK IT OFF! 💫', { size: 34, color: '#ffd166', life: 1.4 });
+    this.bark('lou', Util.pick(['back!', 'nope, bye', 'I have a stream to run', 'unfollowed']), this.lou);
+    if (this.elias) {
+      // Elias returns to chase at an adjusted (larger) distance
+      this.elias.x -= this.elias.dir * 230;
+      this.elias.vy = -240;
+      this.elias.catchCooldown = 1.6;
+      this.elias.spawnGuard = 0.5;
+      this.bark('elias', Util.pick(['wha— wait!', 'we were bonding!', 'rude…']), this.elias);
+    }
+    this.pressure = Math.max(0, this.pressure - 0.5);
+    this.zoomTarget = 1.0;
+    this.shake = 6;
+    this.fx.sparkle(this.lou.cx, this.lou.cy, 12, '#ffe6a7');
   }
 
   // called from physics when an entity lands on a bounce pad
@@ -408,6 +473,11 @@ class Game {
     if (this.elias && this.elias.active && p > 0.15) {
       const mid = (lou.cx + this.elias.cx) / 2;
       tx = Util.lerp(tx, mid - W / 2, Util.clamp(p * 0.6, 0, 0.5));
+    }
+    // Lost State: intimate close-up centred tightly on the two of them
+    if (lou.lostState && this.elias) {
+      const mid = (lou.cx + this.elias.cx) / 2;
+      tx = Util.lerp(tx, mid - W / 2, 0.7);
     }
     tx = Util.clamp(tx, 0, Math.max(0, this.level.worldEndX - W));
     // critically-damped, frame-rate-independent smoothing (no jitter)
@@ -543,6 +613,7 @@ class Game {
     ctx.restore(); // end shake
 
     this._renderHUD(ctx);
+    if (this.state === STATE.PLAY && this.lou && this.lou.lostState) this._renderLostPrompt(ctx);
     this._renderPopups(ctx);
     if (this.dialogue) this.dialogue.render(ctx, W, H);
     if (this.state === STATE.GOAL && this.goalSeq && this.goalSeq.phase === 'choice') this._renderChoice(ctx);
@@ -728,6 +799,19 @@ class Game {
     Util.roundRect(ctx, 16, 16, tw + 28, 30, 15); ctx.fillStyle = 'rgba(30,20,40,0.45)'; ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, 30, 36);
 
+    // minimal streamer "LIVE" indicator when things are calm
+    const calm = this.lou && !this.lou.lostState && this.pressure < 0.25 && this.overloveTimer <= 0;
+    if (calm) {
+      const ly = 52;
+      Util.roundRect(ctx, 16, ly, 116, 22, 11); ctx.fillStyle = 'rgba(30,20,40,0.45)'; ctx.fill();
+      const pulse = 0.5 + Math.sin(this.t * 5) * 0.5;
+      ctx.fillStyle = `rgba(255,60,90,${0.6 + pulse * 0.4})`; ctx.beginPath(); ctx.arc(30, ly + 11, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 11px Nunito'; ctx.fillText('LIVE', 40, ly + 15);
+      const viewers = 1300 + Math.floor(Math.sin(this.t * 0.7) * 120 + this.lou.cx * 0.02);
+      ctx.font = '700 11px Nunito'; ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText('👁 ' + viewers.toLocaleString(), 74, ly + 15);
+    }
+
     // progress to Paris
     const barW = 240, barX = (W - barW) / 2, barY = 22;
     Util.roundRect(ctx, barX, barY, barW, 8, 4); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
@@ -775,6 +859,26 @@ class Game {
     Util.roundRect(ctx, x + 2, y + 2, (w - 4) * frac, 20, 10); ctx.fillStyle = color; ctx.fill();
     ctx.fillStyle = frac >= 1 ? '#fff' : 'rgba(255,255,255,0.6)'; ctx.font = '700 13px Nunito'; ctx.textAlign = 'center';
     ctx.fillText(icon + (frac >= 1 ? ' ready' : ''), x + w / 2, y + 17);
+  }
+
+  _renderLostPrompt(ctx) {
+    const lou = this.lou;
+    const cx = W / 2, y = H * 0.7;
+    // prompt
+    ctx.save();
+    ctx.textAlign = 'center';
+    const blink = 0.6 + Math.sin(this.t * 8) * 0.4;
+    ctx.font = '900 26px Nunito, sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,20,50,0.6)';
+    ctx.strokeText('MASH any key to shake off! 🐒', cx, y - 18);
+    ctx.fillStyle = `rgba(255,209,102,${blink})`;
+    ctx.fillText('MASH any key to shake off! 🐒', cx, y - 18);
+    // recovery meter
+    const w = 280, x = cx - w / 2;
+    Util.roundRect(ctx, x, y, w, 16, 8); ctx.fillStyle = 'rgba(20,12,30,0.6)'; ctx.fill();
+    Util.roundRect(ctx, x + 2, y + 2, (w - 4) * Util.clamp(lou.recovery, 0, 1), 12, 6);
+    ctx.fillStyle = '#ff5d8f'; ctx.fill();
+    ctx.restore();
   }
 
   _renderChoice(ctx) {

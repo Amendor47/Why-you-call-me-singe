@@ -70,11 +70,14 @@ const Sprites = {
   // ---- dialogue portraits --------------------------------------------
   louFace(ctx, x, y, s = 1, mood = 'cool') {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = '#3a2a22'; ctx.beginPath(); ctx.arc(0, -4, 40, 0, Math.PI * 2); ctx.fill();
+    // curly hair silhouette (cluster of ringlets)
+    ctx.fillStyle = '#3a2a22';
+    for (const c of [[-30, -8, 14], [-22, -26, 15], [0, -34, 17], [22, -26, 15], [30, -8, 14], [-32, 10, 12], [32, 10, 12]])
+      { ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = '#c89b78'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 34, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3a2a22'; ctx.beginPath();
-    ctx.moveTo(-32, -8); ctx.quadraticCurveTo(0, -42, 32, -8);
-    ctx.quadraticCurveTo(10, -22, 0, -18); ctx.quadraticCurveTo(-12, -22, -32, -8); ctx.fill();
+    // front curls
+    ctx.fillStyle = '#3a2a22';
+    for (const c of [[-20, -18, 11], [-2, -26, 13], [20, -18, 11]]) { ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = '#2a1d18';
     ctx.beginPath(); ctx.ellipse(-11, 2, 4, 5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(11, 2, 4, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -85,6 +88,14 @@ const Sprites = {
     ctx.fillStyle = 'rgba(255,120,150,0.4)';
     ctx.beginPath(); ctx.arc(-18, 12, 5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(18, 12, 5, 0, Math.PI * 2); ctx.fill();
+    // headset: band + earcup + mic boom
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, -2, 33, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.ellipse(30, 4, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.ellipse(31, 4, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(28, 12); ctx.quadraticCurveTo(34, 26, 18, 22); ctx.stroke();
+    ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.arc(18, 22, 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   },
   eliasFace(ctx, x, y, s = 1, mood = 'love') {
@@ -176,25 +187,35 @@ const Sprites = {
     else if (state === 'wall') { ctx.beginPath(); ctx.moveTo(-2, -40 + bob); ctx.lineTo(10, -48 + bob); ctx.stroke(); }
     else { ctx.beginPath(); ctx.moveTo(-2, -40 + bob); ctx.lineTo(-2 + armA * 0.3, -22 + bob); ctx.stroke(); }
 
-    // ---- head ----
+    // ---- head: streamer identity (curly hair + headset + mic) ----
     const hy = -56 + bob;
-    ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(0, hy, 13, 0, Math.PI * 2); ctx.fill();
-    // dynamic ponytail (sways from velocity)
-    const sway = Util.clamp(-(o.vx || 0) * 0.03, -10, 10) + (running ? Math.sin(phase) * 4 : Math.sin(t * 4) * 2) + (o.vy || 0) * 0.01;
-    ctx.beginPath();
-    ctx.moveTo(-10, hy - 2);
-    ctx.quadraticCurveTo(-22 - sway, hy + 2, -16 - sway, hy + 14);
-    ctx.quadraticCurveTo(-12, hy + 4, -8, hy + 2); ctx.fill();
+    // hair physics: curls bounce on run/land and lift slightly when falling
+    const hairBounce = (running ? Math.sin(phase * 2) * 1.4 : Math.sin(t * 3.5) * 0.8) + Util.clamp((o.vy || 0) * -0.005, -2.5, 2.5);
+    const hsway = Util.clamp(-(o.vx || 0) * 0.02, -5, 5);
+
+    // back curl cluster (behind the face) — strong rounded silhouette
+    ctx.fillStyle = hair;
+    const backCurls = [[-10, hy - 7, 7], [-13, hy + 1, 6], [-10, hy + 8, 6], [0, hy - 12, 8], [10, hy - 8, 7], [-3, hy + 10, 5]];
+    for (let i = 0; i < backCurls.length; i++) {
+      const c = backCurls[i];
+      const wob = Math.sin(t * 5 + i) * 0.7 + hairBounce * (c[1] < hy ? 1 : 0.4);
+      ctx.beginPath(); ctx.arc(c[0] + hsway * (c[1] < hy ? 1 : 0.5), c[1] + wob, c[2], 0, Math.PI * 2); ctx.fill();
+    }
+
+    // face
     ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(2, hy, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = hair; ctx.beginPath();
-    ctx.moveTo(-9, hy - 4); ctx.quadraticCurveTo(2, hy - 16, 13, hy - 2);
-    ctx.quadraticCurveTo(6, hy - 8, 2, hy - 6); ctx.quadraticCurveTo(-3, hy - 8, -9, hy - 4); ctx.fill();
+
+    // front curls / bangs
+    ctx.fillStyle = hair;
+    for (const c of [[-7, hy - 7, 5], [3, hy - 11, 6], [11, hy - 6, 5]]) {
+      const wob = Math.sin(t * 5 + c[0]) * 0.7 + hairBounce;
+      ctx.beginPath(); ctx.arc(c[0] + hsway, c[1] + wob, c[2], 0, Math.PI * 2); ctx.fill();
+    }
 
     // face / expression
     const panic = o.panic || 0;
     ctx.fillStyle = '#2a1d18';
     if (panic > 0.6) {
-      // wide panicked eyes + sweat
       ctx.beginPath(); ctx.arc(6, hy - 1, 2.6, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(-2, hy - 1, 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#9fd0ff'; ctx.beginPath(); ctx.ellipse(10, hy - 4, 1.6, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -204,6 +225,21 @@ const Sprites = {
       ctx.beginPath(); ctx.ellipse(6, hy, 1.8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#2a1d18'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(4, hy + 5); ctx.quadraticCurveTo(8, hy + 7, 11, hy + 4); ctx.stroke();
+    }
+
+    // ---- headset + mic boom (bounces subtly on runs/landings) ----
+    const hb = running ? Math.sin(phase) * 0.7 : 0;
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(1, hy - 1 + hb, 14, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); // band
+    ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.ellipse(12, hy + 1 + hb, 3.6, 5, 0, 0, Math.PI * 2); ctx.fill(); // earcup
+    ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.ellipse(12.4, hy + 1 + hb, 1.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(12, hy + 5 + hb); ctx.quadraticCurveTo(16, hy + 11, 9, hy + 9); ctx.stroke(); // mic boom
+    ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.arc(9, hy + 9, 1.9, 0, Math.PI * 2); ctx.fill();           // mic
+    if (o.streamMode) { // tiny pulsing LIVE indicator
+      const pulse = 0.5 + Math.sin(t * 6) * 0.5;
+      ctx.fillStyle = `rgba(255,60,90,${0.5 + pulse * 0.5})`;
+      ctx.beginPath(); ctx.arc(12, hy - 4 + hb, 1.7 + pulse, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   },
@@ -228,6 +264,12 @@ const Sprites = {
     ctx.beginPath(); ctx.arc(-4, hy, 2.4, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(4, hy, 2.4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#3a2018'; ctx.beginPath(); ctx.ellipse(0, hy + 7, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
+    // she's still wearing the headset — even as a singe, the stream goes on
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, hy - 1, 15, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.fillStyle = '#2b2f38'; ctx.beginPath(); ctx.ellipse(13, hy + 1, 3, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(13, hy + 5); ctx.quadraticCurveTo(16, hy + 11, 9, hy + 9); ctx.stroke();
   },
 
   // ---- ELIAS full body ------------------------------------------------
@@ -240,7 +282,8 @@ const Sprites = {
     const skin = '#f3d4bf', hair = '#f4d36b', shirt = '#4aa3ff', pants = '#2e3a4a';
     const phase = o.runPhase || 0;
     const overlove = state === 'overlove';
-    const reach = (state === 'reach' || state === 'overlove' || state === 'dramatic');
+    const fawn = state === 'fawn';                       // adoring, harmless, during Lou's Lost State
+    const reach = (state === 'reach' || state === 'overlove' || state === 'dramatic' || fawn);
     const running = state === 'chase' || state === 'reach' || state === 'overlove';
     const bob = running ? Math.abs(Math.sin(phase)) * 3 - 1 : Math.sin(t * 2.5) * 1.5;
     const legA = running ? Math.sin(phase) * 16 : 0;
@@ -293,11 +336,13 @@ const Sprites = {
       ctx.beginPath(); ctx.arc(9, hy, 1.6, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#caa24a'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(2, hy + 6); ctx.quadraticCurveTo(4, hy + 4, 6, hy + 6); ctx.quadraticCurveTo(8, hy + 8, 10, hy + 6); ctx.stroke();
-    } else if (overlove) {
-      // heart eyes
+    } else if (overlove || fawn) {
+      // heart eyes — adoring
       Sprites.heart(ctx, 5, hy, 5, '#ff5d8f');
       Sprites.heart(ctx, -2, hy, 4, '#ff5d8f');
-      ctx.fillStyle = '#3a2018'; ctx.beginPath(); ctx.ellipse(4, hy + 7, 4, 4, 0, 0, Math.PI * 2); ctx.fill();
+      // fawn = wobbly hopeful little smile; overlove = open joyful mouth
+      if (fawn) { ctx.strokeStyle = '#caa24a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(1, hy + 7); ctx.quadraticCurveTo(5, hy + 10, 9, hy + 7); ctx.stroke(); }
+      else { ctx.fillStyle = '#3a2018'; ctx.beginPath(); ctx.ellipse(4, hy + 7, 4, 4, 0, 0, Math.PI * 2); ctx.fill(); }
     } else {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(5, hy, 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#3a6fb0'; ctx.beginPath(); ctx.arc(6, hy + 0.5, 1.8, 0, Math.PI * 2); ctx.fill();

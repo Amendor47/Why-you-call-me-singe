@@ -98,8 +98,18 @@ Determined by how often Elias caught you across the whole run:
   float around him, and you get a head start. Long cooldown.
 - **Chicken 🍗** — speed boost, short invincibility, ridiculous music; smashes
   emoji walls and repels Elias. Snaps you out of singe.
-- **Singe** — if he catches you bare, you briefly become a flailing monkey
-  ("NOW YOU ARE MY SINGE") and he's shoved back so you can recover.
+- **Lost State** (capture consequence) — if he catches you bare, it's **not** a
+  game-over. Lou briefly becomes a flailing monkey ("NOW YOU ARE MY SINGE"), the
+  camera pushes into an intimate close-up, and Elias **fawns** right next to her
+  — harmless, over-emotional, "helpfully" trying to fold things ("I finally
+  found you…", "Please don't disconnect…"). You **mash any key to shake it off**
+  (a soft auto-recover guarantees it's never frustrating); on recovery the chase
+  resumes at an adjusted distance with a brief grace period.
+- **Streamer identity** — Lou is "Loupiote": curly hair (that bounces as she
+  runs and jumps), a lightweight headset with a mic boom, and a pulsing **LIVE**
+  dot. In calm moments a minimal LIVE/viewer HUD appears and stylized **chat
+  reactions** drift by ("Lou run!! 🏃", "KEKW", "not Elias again 💀"); Elias
+  sometimes reacts to the stream ("say hi to chat? 🥺").
 - **Collectibles** — croissants, Paris tickets, lost hoodies, beach photos, and
   hidden cringe letters tucked in secret nooks.
 - **Moving platforms, dream zones** — kinematic platforms you ride, and a
@@ -148,7 +158,7 @@ surface without a browser:
 
 ```
 node test_harness.js   # title -> all 5 worlds -> ending, hammering inputs
-node test_units.js     # catch/singe, chicken, banana, dash, double-jump,
+node test_units.js     # catch/Lost State, chicken, banana, dash, double-jump,
                        #   second-degree, overlove, one-way/moving/bounce collision
 node test_chase.js     # regression: Elias stays bounded + on-screen while Lou sprints
 ```

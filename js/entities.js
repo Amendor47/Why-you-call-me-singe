@@ -107,8 +107,16 @@ class Lou {
     this.knockback = 0;
     this.panic = 0;             // 0..1, drives panicked expression (set by game)
 
+    // Lost State (structured capture recovery)
+    this.lostState = false;
+    this.recovery = 0;          // 0..1 shake-off progress
+    this.lostTime = 0;
+    this.recoverGrace = 0;      // brief immunity after recovering
+
     // banana
     this.bananaCd = 0;
+
+    this.streamMode = true;     // streamer "LIVE" indicator on the headset
 
     this.baseSpeed = PHYS.RUN;
     this.boostSpeed = PHYS.BOOST;
@@ -121,16 +129,30 @@ class Lou {
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
 
-  giveChicken() { this.invTimer = 6.5; this.singeTimer = 0; }
+  giveChicken() { this.invTimer = 6.5; this.singeTimer = 0; this.lostState = false; }
 
-  becomeSinge() {
-    if (this.invincible || this.dashing) return false;
-    this.singeTimer = 1.7;
-    this.knockback = this.dir * 130;
-    this.vy = -300;
+  // ---- Lost State: structured, non-frustrating capture consequence ----
+  enterLost() {
+    if (this.invincible || this.dashing || this.lostState || this.recoverGrace > 0) return false;
+    this.lostState = true;
+    this.recovery = 0;
+    this.lostTime = 0;
+    this.singeTimer = 999;       // monkey visual persists until she shakes it off
+    this.knockback = this.dir * 80;
+    this.vy = -260;
     this.sx = 1.3; this.sy = 0.7;
     return true;
   }
+  exitLost() {
+    this.lostState = false;
+    this.singeTimer = 0;
+    this.recovery = 0;
+    this.recoverGrace = 1.4;     // can't be re-caught immediately
+    this.sx = 0.8; this.sy = 1.25;
+    this.vy = -260;
+  }
+  // legacy alias kept so older call-sites / tests still work
+  becomeSinge() { return this.enterLost(); }
 
   hurtByEmoji() {
     if (this.invincible || this.isSinge || this.dashing) return false;
@@ -174,7 +196,8 @@ class Lou {
     this.t += dt;
     if (this.invTimer > 0) this.invTimer -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
-    if (this.singeTimer > 0) this.singeTimer -= dt;
+    if (this.singeTimer > 0 && !this.lostState) this.singeTimer -= dt; // frozen during Lost State
+    if (this.recoverGrace > 0) this.recoverGrace -= dt;
     if (this.dashCd > 0) this.dashCd -= dt;
     if (this.bananaCd > 0) this.bananaCd -= dt;
     if (this.landTimer > 0) this.landTimer -= dt;
@@ -286,6 +309,7 @@ class Lou {
     Sprites.lou(ctx, feetX, feetY, this.dir, this.state, this.t, {
       invincible: this.invincible, sx: this.sx, sy: this.sy, spin: this.spin,
       vx: this.vx, vy: this.vy, runPhase: this.runPhase, panic: this.panic,
+      streamMode: this.streamMode && !this.lostState,
     });
   }
 }
@@ -327,6 +351,24 @@ class Elias {
   }
   confuse() { this.state = 'confused'; this.stateTimer = 3.0; this.vx = 0; }
   trip() { this.state = 'trip'; this.stateTimer = 1.1; this.vx *= 0.2; this.sx = 1.5; this.sy = 0.6; }
+
+  // During Lou's Lost State he doesn't attack — he fawns nearby, harmless,
+  // overly emotional, occasionally "helping" in a chaotic way.
+  hoverNear(lou, dt, solids) {
+    this.active = true;
+    this.sx = Util.approach(this.sx, 1, Math.min(1, 12 * dt));
+    this.sy = Util.approach(this.sy, 1, Math.min(1, 12 * dt));
+    this.dir = lou.cx >= this.cx ? 1 : -1;
+    // settle just beside her, gently bobbing closer
+    const targetX = lou.cx - this.dir * 64;
+    const dx = targetX - this.cx;
+    this.vx = Util.approach(this.vx, Util.clamp(dx * 4, -150, 150), Math.min(1, 9 * dt));
+    this.vy += 2400 * dt; if (this.vy > 1000) this.vy = 1000;
+    if (this.onGround && Math.abs(dx) > 40 && Math.abs(this.vx) < 25) this.vy = -360; // little hop toward her
+    moveAndCollide(this, solids, dt);
+    this.state = 'fawn';
+    this.runPhase += dt * 5;
+  }
 
   update(dt, solids, lou, ctxObj) {
     this.t += dt;
