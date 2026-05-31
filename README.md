@@ -34,11 +34,15 @@ xdg-open index.html    # Linux
 | Action | Keys |
 |---|---|
 | Move | `←` `→` or `A` `D` |
-| Jump | `↑` / `W` / `Space` (hold for higher) |
+| Jump / **Double jump** | `↑` / `W` / `Space` (hold = higher; press again midair) |
+| **Wall jump / slide** | hold toward a wall while airborne, then jump |
+| **Dash** | `Shift` / `K` |
+| **Banana throw** | `J` / `F` |
+| **Second Degree** (joke) | `L` / `X` |
 | Pause | `Esc` |
 | Restart level | `R` |
 | Mute | `M` |
-| Advance dialogue | `Enter` / `Space` |
+| Advance dialogue / choose | `Enter` · `1`/`2` or `←`/`→` at goal |
 
 Touch is supported too: left edge = move left, next strip = move right, rest of
 the screen = jump.
@@ -67,15 +71,44 @@ Determined by how often Elias caught you across the whole run:
 
 ## Mechanics
 
-- **Elias chase** — homes in during stages, hops obstacles, lobs cringe emoji
-  projectiles (`❤️ 😭 🥺 😘 😔`). Touch = temporary singe transformation
-  (partial loss of control) + he gets shoved back so you can recover.
-- **Chicken 🍗** — speed boost, short invincibility, ridiculous music, and you
-  smash straight through emoji walls. Snaps you out of singe.
-- **Emoji walls** — floating cringe messages (`Good morning Lou ☀️`) block the
-  path; smash them while boosted, or get knocked back if vulnerable.
-- **Eiffel Tower goal** — reach it to trigger the cutscene + Elias's late, cringe
-  one-liner, then on to the next world.
+- **The constant chase** — Elias is *always* after you, with a real state
+  machine: `chase → reach → overlove`, plus `trip`, `stunned`, `confused`. He
+  pathfinds (jumps walls + gaps proactively), reaches with grabby hands, and
+  dramatically faceplants for "close call" breathing room.
+- **Emotional Pressure meter** — the longer Elias stays close, the higher it
+  climbs: music intensifies, the camera zooms, the screen darkens, Lou panics
+  (sweat + wide eyes), and Elias speeds up. Fill it and **Overlove Mode** kicks
+  in — an ultra-fast chase with an emoji flood and pink screen pulse. Survive
+  until it cools.
+- **Double jump + dash** — a floaty-but-snappy variable-gravity jump arc with
+  apex hang, an air double jump (flip + ring FX), and a dash with afterimage
+  trails (also smashes through emoji walls).
+- **Wall slide / wall jump** — cling and kick off solid walls (used in the
+  optional Laundry Hell shaft).
+- **Banana Throw 🍌** (`J`) — lob a banana at Elias to **stun + knock him back**.
+  Has a cooldown shown on the HUD. He reacts: *"LOU WHY?" · "THIS IS NOT LOVE." ·
+  "You weaponize banana against me?"*
+- **Second Degree** (`L`) — make a joke Elias can't parse. His AI freezes, `?`s
+  float around him, and you get a head start. Long cooldown.
+- **Chicken 🍗** — speed boost, short invincibility, ridiculous music; smashes
+  emoji walls and repels Elias. Snaps you out of singe.
+- **Singe** — if he catches you bare, you briefly become a flailing monkey
+  ("NOW YOU ARE MY SINGE") and he's shoved back so you can recover.
+- **Collectibles** — croissants, Paris tickets, lost hoodies, beach photos, and
+  hidden cringe letters tucked in secret nooks.
+- **Moving platforms, dream zones** — kinematic platforms you ride, and a
+  low-gravity "imagining Paris" stretch in World 5 for emotional contrast.
+- **Eiffel Tower goal + choice** — reach it for the cutscene and Elias's late
+  cringe one-liner, then a quick **relationship choice** (wait for him / keep
+  running) that nudges which ending you get.
+
+### Camera & presentation
+Cinematic follow with look-ahead, tension **zoom**, impact **shake**, emotional
+**vignette**, soft **shadows**, parallax skies with drifting clouds, glowing
+night city, procedural lighting, particles (hearts, dust, sparkles, dash trails,
+dissolving notifications), reactive HUD (progress, pressure meter, cooldown
+pills), in-world **speech-bubble barks**, and environmental life (pigeons that
+scatter, students who turn to watch and film the chase).
 
 ---
 
@@ -111,6 +144,25 @@ surface without a browser:
 node test_harness.js   # title -> all 5 worlds -> ending, hammering inputs
 node test_units.js     # catch/singe, chicken, emoji, pause, ending variants
 ```
+
+---
+
+## Roadmap (not yet implemented)
+
+The design brief is huge; these systems are intentionally deferred so the
+shipped game stays polished and bug-free rather than full of stubs:
+
+- Full parkour kit beyond wall-jump/dash: ledge grab, slide-under, bounce pads,
+  cable/light **swinging**, dedicated momentum puzzles.
+- True **social stealth** (hide spots that break line-of-sight) and an Elias
+  **search** state with self-talk.
+- Standalone **Paris Dream** levels (only a low-gravity zone exists today).
+- **Learning/adaptive AI** that profiles your habits and favourite routes.
+- Multi-phase **emotional boss fights** ("FINAL FORM ELIAS").
+- Branching, choice-driven **dialogue trees** (only a single goal choice today).
+- Scripted set-pieces (train chase, beach storm, emoji avalanche, rooftop).
+- GPU **post-processing** (motion blur, bloom, rain reflections).
+- Costume/secret-ending unlocks from collectibles.
 
 ---
 

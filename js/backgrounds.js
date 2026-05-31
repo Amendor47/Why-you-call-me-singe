@@ -60,8 +60,10 @@ const Backgrounds = (() => {
   function draw(ctx, theme, cam, t) {
     switch (theme) {
       case 'campus':
-        sky(ctx, [[0, '#ffd9a0'], [0.5, '#ff9e7d'], [1, '#c76b8e']]);
+        sky(ctx, [[0, '#ffd9a0'], [0.45, '#ff9e7d'], [1, '#c76b8e']]);
         sun(ctx, W * 0.7, 150, '#fff1c0');
+        clouds(ctx, cam, t, 0.08, 'rgba(255,225,200,0.5)', 5, 120);
+        hills(ctx, cam, 0.12, 380, 26, 700, 'rgba(120,75,110,0.45)');
         hills(ctx, cam, 0.15, 360, 30, 600, 'rgba(140,90,120,0.5)');
         buildings(ctx, cam, 0.3, GY, '#7a4f6b', 120, 120, false);
         buildings(ctx, cam, 0.5, GY, '#5e3a52', 90, 90, false);
@@ -70,6 +72,7 @@ const Backgrounds = (() => {
       case 'beach':
         sky(ctx, [[0, '#bfe3ff'], [0.55, '#9fd0f0'], [1, '#dfeff7']]);
         sun(ctx, W * 0.25, 110, '#fffce0');
+        clouds(ctx, cam, t, 0.06, 'rgba(255,255,255,0.7)', 5, 90);
         // sea band
         Util.vGradient(ctx, 0, GY - 90, W, 110, [[0, '#5aa9d6'], [1, '#3d7fb0']]);
         // glints
@@ -110,9 +113,12 @@ const Backgrounds = (() => {
 
       case 'paris':
         sky(ctx, [[0, '#2b3a67'], [0.5, '#5a4a7a'], [1, '#a76b8e']]);
-        // moon
-        ctx.fillStyle = 'rgba(255,245,220,0.9)';
+        // moon + halo
+        sun(ctx, W * 0.2, 100, 'rgba(255,245,220,0.5)');
+        ctx.fillStyle = 'rgba(255,245,220,0.95)';
         ctx.beginPath(); ctx.arc(W * 0.2, 100, 34, 0, Math.PI * 2); ctx.fill();
+        clouds(ctx, cam, t, 0.05, 'rgba(90,80,120,0.45)', 4, 130);
+        buildings(ctx, cam, 0.18, GY, '#332f4e', 150, 160, true);
         buildings(ctx, cam, 0.25, GY, '#2e2b46', 130, 130, true);
         buildings(ctx, cam, 0.45, GY, '#241f38', 100, 95, true);
         break;
@@ -124,6 +130,24 @@ const Backgrounds = (() => {
     g.addColorStop(0, color); g.addColorStop(0.3, color); g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, 120, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // soft drifting clouds (parallax) — adds atmospheric depth
+  function clouds(ctx, cam, t, factor, color, count, yBase) {
+    ctx.fillStyle = color;
+    const period = W + 260;
+    for (let i = 0; i < count; i++) {
+      const seed = i * 211.7;
+      let x = (i * 360 - cam.x * factor - t * 8) % period;
+      x = (x % period + period) % period - 130;
+      const y = yBase + (Math.sin(seed) * 40) + Math.sin(t * 0.3 + i) * 6;
+      const s = 0.7 + (Math.abs(Math.sin(seed)) * 0.7);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 50 * s, 22 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 38 * s, y + 6, 38 * s, 18 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 38 * s, y + 6, 34 * s, 16 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function gull(ctx, x, y) {

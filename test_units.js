@@ -22,10 +22,10 @@ sandbox.globalThis = sandbox; vm.createContext(sandbox);
 
 const files = ['util', 'input', 'audio', 'particles', 'dialogue', 'sprites', 'backgrounds', 'entities', 'levels', 'game'];
 let code = files.map(f => fs.readFileSync(`js/${f}.js`, 'utf8')).join('\n;\n');
-code += `;(function(){ window.__t = { game: new Game((${makeCtx.toString()})()), Input, Lou, Elias, Chicken, EmojiHazard, GY, LEVELS }; })();`;
+code += `;(function(){ window.__t = { game: new Game((${makeCtx.toString()})()), Input, Lou, Elias, Banana, Chicken, Collectible, EmojiHazard, GY, LEVELS, PHYS, moveAndCollide }; })();`;
 vm.runInContext(code, sandbox, { filename: 'bundle.js' });
 
-const { game, Input, Chicken, EmojiHazard, GY } = sandbox.window.__t;
+const { game, Input, Banana, Chicken, EmojiHazard, GY, PHYS, moveAndCollide } = sandbox.window.__t;
 Input.held = () => false; Input.consume = () => false;
 const dt = 1 / 60;
 let pass = 0, fail = 0;
@@ -81,6 +81,60 @@ check('many catches -> singe ending', game.endingType === 'singe');
 // --- render each ending without error ---
 for (const c2 of [0, 3, 9]) { game.stats.catches = c2; game._startEnding(); game.dialogue = null; game.render(); }
 check('ending screens render', true);
+
+// ===== new-mechanic tests =====
+game.startGame(); game.state = 'play'; game.dialogue = null;
+const L = game.lou, E = game.elias;
+
+// --- banana throw + cooldown ---
+L.bananaCd = 0; L.singeTimer = 0;
+const b = L.tryThrowBanana();
+check('banana throw returns a Banana', b instanceof Banana);
+check('banana sets cooldown', L.bananaCd > 0);
+check('banana on cooldown returns null', L.tryThrowBanana() === null);
+
+// --- banana hits Elias -> stun ---
+E.x = L.x + 200; E.y = GY - E.h; E.state = 'chase'; E.catchCooldown = 0; E.stateTimer = 0;
+const bn = new Banana(E.cx, E.cy, 1); bn.vx = 0; bn.vy = 0; bn.g = 0;
+game.bananas = [bn]; game.emojis = []; game.chickens = []; game.collectibles = [];
+game._updatePlay(1 / 60);
+check('banana hit stuns Elias', E.state === 'stunned');
+
+// --- dash + cooldown ---
+L.dashCd = 0; L.singeTimer = 0;
+check('dash starts', L.tryDash() === true && L.dashing === true);
+check('dash on cooldown blocked', L.tryDash() === false);
+
+// --- double jump bookkeeping ---
+L.doJump('ground'); check('ground jump -> 1 jump used, upward vel', L.jumps === 1 && L.vy === PHYS.JUMP);
+L.doJump('double'); check('double jump -> 2 jumps used, upward vel', L.jumps === 2 && L.vy === PHYS.DOUBLE);
+
+// --- second degree confuses Elias ---
+game.jokeCd = 0; E.state = 'chase'; E.stateTimer = 0; E.x = L.x + 100; E.y = GY - E.h;
+const jokesBefore = game.stats.jokes;
+game._trySecondDegree();
+check('second-degree confuses Elias', E.state === 'confused');
+check('second-degree counts + cools down', game.stats.jokes === jokesBefore + 1 && game.jokeCd > 0);
+
+// --- overlove trigger ---
+game.overloveTimer = 0; game.overloveCd = 0; game.pressure = 1;
+game._triggerOverlove();
+check('overlove mode engages', game.overloveTimer > 0);
+
+// --- one-way platform: pass up through, land on top ---
+const plat = { x: 0, y: 100, w: 100, h: 18, oneWay: true };
+const up = { x: 40, y: 120, w: 20, h: 20, vx: 0, vy: -1800, onGround: false }; // rising into platform
+moveAndCollide(up, [plat], 1 / 60);
+check('one-way: rising box passes through', up.y < 118 && !up.onGround);
+const down = { x: 40, y: 78, w: 20, h: 20, vx: 0, vy: 1800, onGround: false }; // falling onto platform
+moveAndCollide(down, [plat], 1 / 60);
+check('one-way: falling box lands on top', down.onGround === true && Math.abs((down.y + down.h) - plat.y) < 1);
+
+// --- moving platform carry ---
+const mp = { x: 0, y: 100, w: 100, h: 18, oneWay: true, dx: 7, dy: 0 };
+const rider = { x: 40, y: 78, w: 20, h: 20, vx: 0, vy: 1800, onGround: false };
+moveAndCollide(rider, [mp], 1 / 60);
+check('rider carried by moving platform', rider.onGround && Math.abs(rider.x - 47) < 0.001);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

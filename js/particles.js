@@ -52,6 +52,27 @@ class Particles {
     });
   }
 
+  // dash afterimage streak
+  trail(x, y, dir, color = 'rgba(205,232,255,0.8)') {
+    this.spawn({ x, y, vx: -dir * 40, vy: 0, g: 0, life: 0.28, maxLife: 0.28, size: 16, color, kind: 'streak' });
+  }
+
+  // expanding ring for double jump
+  ring(x, y, color = 'rgba(205,232,255,0.9)') {
+    this.spawn({ x, y, vx: 0, vy: 0, g: 0, life: 0.4, maxLife: 0.4, size: 8, color, kind: 'ring' });
+  }
+
+  // floating "?" for confused Elias
+  question(x, y) {
+    this.spawn({ x: x + Util.rand(-14, 14), y, vx: Util.rand(-12, 12), vy: -28, g: -6,
+      life: Util.rand(0.9, 1.4), maxLife: 1.4, size: 22, color: '#ffd166', kind: 'note', text: '?' });
+  }
+
+  // sweat bead for panic
+  sweat(x, y) {
+    this.spawn({ x, y, vx: Util.rand(-20, 20), vy: 40, g: 200, life: 0.5, maxLife: 0.5, size: 3, color: '#bfe3ff', kind: 'dot' });
+  }
+
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i];
@@ -78,9 +99,22 @@ class Particles {
       } else if (p.kind === 'note') {
         ctx.globalAlpha = a * 0.85;
         ctx.fillStyle = p.color;
-        ctx.font = '600 16px Nunito, system-ui, sans-serif';
+        ctx.font = `800 ${p.size || 16}px Nunito, system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillText(p.text, 0, 0);
+      } else if (p.kind === 'streak') {
+        ctx.globalAlpha = a * 0.6;
+        ctx.fillStyle = p.color;
+        Util.roundRect(ctx, -p.size, -p.size * 0.7, p.size * 2, p.size * 1.4, p.size * 0.6);
+        ctx.fill();
+      } else if (p.kind === 'ring') {
+        const prog = 1 - a;
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3 * a;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size + prog * 40, (p.size + prog * 40) * 0.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
       } else {
         ctx.fillStyle = p.color;
         ctx.beginPath();

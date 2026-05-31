@@ -75,6 +75,16 @@ const Audio2 = (() => {
       melody: ['A4', '-', 'C5', '-', 'E5', '-', 'D5', '-', 'C5', '-', 'B4', '-', 'A4', '-', '-', '-'],
       bass: ['A2', '-', '-', '-', 'F2', '-', '-', '-', 'G2', '-', '-', '-', 'A2', '-', '-', '-'],
     },
+    overlove: {
+      bpm: 188, wave: 'sawtooth',
+      melody: ['A4', 'C5', 'E5', 'A5', 'G5', 'E5', 'C5', 'E5', 'F4', 'A4', 'C5', 'F5', 'E5', 'C5', 'A4', 'C5'],
+      bass: ['A1', 'A1', 'A1', 'A1', 'F1', 'F1', 'F1', 'F1', 'G1', 'G1', 'G1', 'G1', 'E1', 'E1', 'E1', 'E1'],
+    },
+    dream: {
+      bpm: 76, wave: 'sine',
+      melody: ['C5', '-', 'E5', '-', 'G5', '-', 'F5', '-', 'E5', '-', 'D5', '-', 'C5', '-', '-', '-'],
+      bass: ['C3', '-', '-', '-', 'A2', '-', '-', '-', 'F2', '-', '-', '-', 'G2', '-', '-', '-'],
+    },
   };
 
   function blip(freq, dur, type, vol, dest) {
@@ -148,6 +158,35 @@ const Audio2 = (() => {
         break;
       }
       case 'select': blip(740, 0.06, 'square', 0.18, master); break;
+      case 'djump': {
+        const o = blip(620, 0.14, 'triangle', 0.18, master);
+        if (o) o.frequency.exponentialRampToValueAtTime(1240, ctx.currentTime + 0.13);
+        setTimeout(() => blip(1500, 0.08, 'sine', 0.12, master), 40);
+        break;
+      }
+      case 'dash': {
+        const o = blip(900, 0.18, 'sawtooth', 0.16, master);
+        if (o) o.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.16);
+        break;
+      }
+      case 'banana': {
+        const o = blip(520, 0.12, 'square', 0.18, master);
+        if (o) o.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.1);
+        break;
+      }
+      case 'splat': {
+        const o = blip(220, 0.22, 'square', 0.22, master);
+        if (o) o.frequency.exponentialRampToValueAtTime(70, ctx.currentTime + 0.2);
+        break;
+      }
+      case 'confuse': {
+        [400, 360, 420, 340].forEach((f, k) => setTimeout(() => blip(f, 0.14, 'sine', 0.14, master), k * 90));
+        break;
+      }
+      case 'overlove': {
+        [330, 392, 494, 660].forEach((f, k) => setTimeout(() => blip(f, 0.3, 'sawtooth', 0.18, master), k * 80));
+        break;
+      }
       case 'cringe': {
         const o = blip(220, 0.5, 'sine', 0.2, master);
         if (o) o.frequency.linearRampToValueAtTime(160, ctx.currentTime + 0.45);

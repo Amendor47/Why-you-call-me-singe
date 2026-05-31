@@ -39,6 +39,12 @@ const LEVELS = [
       plat(4000, GY - 240, 120),
     ],
     chickens: [{ x: 1360, y: GY - 210 }, { x: 4020, y: GY - 280 }],
+    movers: [{ x: 1180, y: GY - 90, w: 110, axis: 'x', range: 90, speed: 1.1 }],
+    collectibles: [
+      { x: 1335, y: GY - 250, kind: 'croissant' },
+      { x: 2540, y: GY - 250, kind: 'letter' },     // hidden romantic note up high
+      { x: 4030, y: GY - 320, kind: 'hoodie' },
+    ],
     emojis: [
       { x: 900, y: GY - 60, text: 'Good morning Lou ☀️' },
       { x: 2600, y: GY - 250, text: 'are you awake?' },
@@ -86,6 +92,15 @@ const LEVELS = [
       plat(3950, GY - 200, 130),
     ],
     chickens: [{ x: 1270, y: GY - 230 }, { x: 3000, y: GY - 250 }],
+    movers: [
+      { x: 1040, y: GY - 150, w: 110, axis: 'y', range: 70, speed: 1.3 },
+      { x: 2760, y: GY - 160, w: 110, axis: 'x', range: 110, speed: 1.0 },
+    ],
+    collectibles: [
+      { x: 1280, y: GY - 270, kind: 'photo' },
+      { x: 2990, y: GY - 290, kind: 'croissant' },
+      { x: 3970, y: GY - 280, kind: 'ticket' },
+    ],
     emojis: [
       { x: 700, y: GY - 60, text: 'I booked beach 🏖️' },
       { x: 2300, y: GY - 60, kind: '😘', w: 56, h: 56 },
@@ -134,6 +149,14 @@ const LEVELS = [
       plat(4080, GY - 280, 120),
     ],
     chickens: [{ x: 1330, y: GY - 280 }, { x: 2980, y: GY - 290 }],
+    // OPTIONAL wall-jump shaft above the ground (secret); main route stays clear
+    walls: [R(1772, GY - 330, 22, 180), R(1858, GY - 330, 22, 180)],
+    movers: [{ x: 2300, y: GY - 130, w: 100, axis: 'y', range: 90, speed: 1.4 }],
+    collectibles: [
+      { x: 1335, y: GY - 320, kind: 'hoodie' },
+      { x: 1820, y: GY - 372, kind: 'letter' },      // reward at the top of the shaft
+      { x: 2990, y: GY - 330, kind: 'croissant' },
+    ],
     emojis: [
       { x: 600, y: GY - 60, kind: '😔', w: 56, h: 56 },
       { x: 1900, y: GY - 60, text: 'I matched your socks' },
@@ -183,6 +206,15 @@ const LEVELS = [
       plat(4100, GY - 180, 130),
     ],
     chickens: [{ x: 1240, y: GY - 300 }, { x: 2800, y: GY - 320 }, { x: 3780, y: GY - 340 }],
+    movers: [
+      { x: 1480, y: GY - 150, w: 96, axis: 'y', range: 100, speed: 1.5 },
+      { x: 3120, y: GY - 150, w: 96, axis: 'x', range: 120, speed: 1.2 },
+    ],
+    collectibles: [
+      { x: 1240, y: GY - 340, kind: 'letter' },
+      { x: 2800, y: GY - 360, kind: 'letter' },
+      { x: 3780, y: GY - 380, kind: 'photo' },
+    ],
     emojis: [
       { x: 500, y: GY - 60, text: 'why you ignore me?' },
       { x: 1350, y: GY - 60, kind: '😭', w: 58, h: 58 },
@@ -232,6 +264,17 @@ const LEVELS = [
       plat(4140, GY - 160, 130),
     ],
     chickens: [{ x: 1200, y: GY - 240 }, { x: 2580, y: GY - 270 }, { x: 3880, y: GY - 260 }],
+    movers: [
+      { x: 1700, y: GY - 150, w: 110, axis: 'x', range: 120, speed: 1.0 },
+      { x: 2700, y: GY - 170, w: 100, axis: 'y', range: 90, speed: 1.3 },
+    ],
+    // a dreamlike low-gravity stretch where Lou imagines arriving in peace
+    dreamZones: [{ x0: 2280, x1: 3300 }],
+    collectibles: [
+      { x: 1210, y: GY - 280, kind: 'ticket' },
+      { x: 2580, y: GY - 310, kind: 'croissant' },
+      { x: 3890, y: GY - 300, kind: 'ticket' },
+    ],
     emojis: [
       { x: 600, y: GY - 60, text: 'wait for me ❤️' },
       { x: 2000, y: GY - 60, kind: '😭', w: 58, h: 58 },

@@ -18,6 +18,9 @@ const Input = (() => {
     Escape: 'pause',
     KeyM: 'mute',
     KeyR: 'restart',
+    KeyJ: 'banana', KeyF: 'banana',
+    ShiftLeft: 'dash', ShiftRight: 'dash', KeyK: 'dash',
+    KeyL: 'joke', KeyX: 'joke',
     Digit1: 'opt1', Digit2: 'opt2', Digit3: 'opt3',
   };
 
