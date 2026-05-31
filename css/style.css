@@ -1,0 +1,55 @@
+/* =========================================================================
+   Why You Call Me Singe — page shell. The game lives entirely inside the
+   <canvas>; this just centers it and provides the type face + backdrop.
+   ========================================================================= */
+
+/* A friendly rounded face. Falls back to system fonts offline. */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #14101e;
+  /* moody European dusk backdrop behind the letterbox */
+  background:
+    radial-gradient(1200px 600px at 70% 10%, #3a2b52 0%, #1a1224 60%, #100a18 100%);
+  font-family: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#frame {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+canvas#game {
+  display: block;
+  image-rendering: auto;
+  border-radius: 10px;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  touch-action: none;
+  background: #1a1224;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+  color: #ffd166;
+}
