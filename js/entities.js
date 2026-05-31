@@ -49,22 +49,23 @@ function moveAndCollide(e, solids, dt) {
   e.y += e.vy * dt;
   for (const s of solids) {
     if (!Util.aabb(e, s)) continue;
-    if (s.oneWay) {
-      // only land on top, and only if we were above it last frame
-      if (e.vy > 0 && preBottom <= s.y + 2) {
-        e.y = s.y - e.h; e.vy = 0; info.onGround = true;
+    const landTop = () => {
+      e.y = s.y - e.h;
+      if (s.bounce) {                       // trampoline: launch instead of land
+        e.vy = -940; info.bounced = true;
+        if (window.GAME) window.GAME.onBounce(e, s);
+      } else {
+        e.vy = 0; info.onGround = true;
         if (s.dx) e.x += s.dx;              // ride moving platform
         if (s.dy) e.y += s.dy;
       }
+    };
+    if (s.oneWay) {
+      if (e.vy > 0 && preBottom <= s.y + 2) landTop();
       continue;
     }
-    if (e.vy > 0) {
-      e.y = s.y - e.h; e.vy = 0; info.onGround = true;
-      if (s.dx) e.x += s.dx;
-      if (s.dy) e.y += s.dy;
-    } else if (e.vy < 0) {
-      e.y = s.y + s.h; e.vy = 0; info.headBump = true;
-    }
+    if (e.vy > 0) landTop();
+    else if (e.vy < 0) { e.y = s.y + s.h; e.vy = 0; info.headBump = true; }
   }
   e.onGround = info.onGround;
   return info;
@@ -299,15 +300,20 @@ class Elias {
     this.onGround = false;
     this.t = 0; this.runPhase = 0;
     this.baseSpeed = opts.speed || 210;
-    this.speedMul = 1;          // set by emotional pressure / overlove
+    this.speedMul = 1;          // legacy (animation hints only)
     this.active = opts.active !== false;
     this.emojiTimer = Util.rand(1.2, 2.4);
-    this.state = 'chase';       // chase|trip|stunned|confused|overlove|dramatic|idle|search
+    this.state = 'chase';       // chase|reach|trip|stunned|confused|overlove|dramatic|idle
     this.stateTimer = 0;
     this.catchCooldown = 0;
     this.tripCheck = 0;
     this.sx = 1; this.sy = 1;
     this.lastBark = 0;
+    // rubber-band chase tuning (set each frame by the game from pressure)
+    this.desiredGap = 230;      // how far behind Lou he settles
+    this.maxSpeed = 360;        // hard cap so the chase stays fair
+    this.overlove = false;
+    this.spawnGuard = 0.3;      // brief grace before the safety-net can fire
   }
 
   get cx() { return this.x + this.w / 2; }
@@ -320,74 +326,89 @@ class Elias {
     this.sx = 1.4; this.sy = 0.7;
   }
   confuse() { this.state = 'confused'; this.stateTimer = 3.0; this.vx = 0; }
-  trip() { this.state = 'trip'; this.stateTimer = 1.25; this.vx *= 0.2; this.sx = 1.5; this.sy = 0.6; }
+  trip() { this.state = 'trip'; this.stateTimer = 1.1; this.vx *= 0.2; this.sx = 1.5; this.sy = 0.6; }
 
   update(dt, solids, lou, ctxObj) {
     this.t += dt;
     if (this.catchCooldown > 0) this.catchCooldown -= dt;
+    if (this.spawnGuard > 0) this.spawnGuard -= dt;
     this.sx = Util.approach(this.sx, 1, Math.min(1, 12 * dt));
     this.sy = Util.approach(this.sy, 1, Math.min(1, 12 * dt));
 
     if (!this.active) { this.state = 'idle'; return; }
 
-    const dx = lou.cx - this.cx;
-    const adx = Math.abs(dx);
+    const gap = lou.cx - this.cx;       // > 0 when Lou is to the right (ahead)
+    const adist = Math.abs(gap);
+    const facing = gap >= 0 ? 1 : -1;
 
-    // ---- incapacitated states ----
+    // ---- incapacitated (trip / stun / confused): flop, no chasing ----
     if (this.incapacitated) {
       this.stateTimer -= dt;
-      // still obey gravity + collisions (so he flops on the ground)
       this.vy += 2400 * dt;
       this.vx = Util.approach(this.vx, 0, 4 * dt);
       moveAndCollide(this, solids, dt);
-      if (this.stateTimer <= 0) { this.state = this.speedMul > 1.6 ? 'overlove' : 'chase'; this.sx = 0.7; this.sy = 1.3; }
+      if (this.state === 'confused') this.dir = facing; // still looks at her, puzzled
+      if (this.stateTimer <= 0) { this.state = this.overlove ? 'overlove' : 'chase'; this.sx = 0.7; this.sy = 1.3; }
       return;
     }
 
-    // ---- normal chase / overlove ----
-    this.dir = dx >= 0 ? 1 : -1;
-    const spd = this.baseSpeed * this.speedMul;
-    const want = Util.clamp(dx / 50, -1, 1) * spd;
-    this.vx = Util.approach(this.vx, want, 7 * dt);
+    // ---- persistence safety net: he must NEVER vanish or desync ----
+    // (only fires off-screen / on failure, so it's never a visible teleport)
+    if (this.spawnGuard <= 0 && (this.y > GY + 220 || adist > 1500)) {
+      this.x = lou.cx - facing * this.desiredGap - this.w / 2;
+      this.y = lou.y - 10;
+      this.vx = lou.vx; this.vy = 0;
+      this.dir = facing;
+    }
 
-    // smarter pathfinding: jump over walls & gaps proactively
+    // ---- rubber-band horizontal: hold a readable gap behind Lou ----
+    // track her velocity, then add a proportional term to close/open the gap.
+    this.dir = facing;
+    const gapErr = adist - this.desiredGap;                  // > 0 => too far, speed up
+    let targetVx = lou.vx + facing * Util.clamp(gapErr * 3.4, -260, 760);
+    targetVx = Util.clamp(targetVx, -this.maxSpeed, this.maxSpeed);
+    const accel = this.onGround ? 13 : 8;
+    this.vx = Util.approach(this.vx, targetVx, Math.min(1, accel * dt));
+
+    // ---- proactive navigation: jump over walls & gaps, hop to high Lou ----
     if (this.onGround) {
-      const foreX = this.x + (this.dir > 0 ? this.w + 26 : -26);
-      const footProbe = { x: foreX, y: this.y + this.h + 4, w: 6, h: 10 };
-      const wallProbe = { x: this.x + (this.dir > 0 ? this.w : -10), y: this.y + 10, w: 10, h: this.h - 30 };
+      const foreX = this.x + (this.dir > 0 ? this.w + 28 : -28);
+      const footProbe = { x: foreX, y: this.y + this.h + 4, w: 6, h: 14 };
+      const wallProbe = { x: this.x + (this.dir > 0 ? this.w : -12), y: this.y + 10, w: 12, h: this.h - 28 };
       let gapAhead = true, wallAhead = false;
       for (const s of solids) {
         if (Util.aabb(footProbe, s)) gapAhead = false;
         if (!s.oneWay && Util.aabb(wallProbe, s)) wallAhead = true;
       }
-      if ((gapAhead && adx > 40) || wallAhead || (lou.cy < this.cy - 60 && Math.random() < 0.06)) {
-        this.vy = -640;
+      if ((gapAhead && Math.abs(this.vx) > 50) || wallAhead || (lou.cy < this.cy - 70 && lou.onGround && Math.random() < 0.08)) {
+        this.vy = -660;
       }
     }
 
     // gravity + sweep
     this.vy += 2400 * dt;
     if (this.vy > 1000) this.vy = 1000;
-    const info = moveAndCollide(this, solids, dt);
+    moveAndCollide(this, solids, dt);
 
-    // dramatic random trip when sprinting hard (close calls / crashes)
+    // dramatic close-call trips when sprinting hard & near Lou
     this.tripCheck -= dt;
-    if (this.tripCheck <= 0 && this.onGround && this.speedMul > 1.05 && adx < 360) {
-      this.tripCheck = Util.rand(1.6, 3.2);
-      if (Math.random() < (this.speedMul > 1.6 ? 0.55 : 0.3)) {
+    if (this.tripCheck <= 0 && this.onGround && Math.abs(this.vx) > 300 && adist < 360) {
+      this.tripCheck = Util.rand(2.4, 4.2);
+      if (Math.random() < (this.overlove ? 0.4 : 0.18)) {
         this.trip();
         ctxObj && ctxObj.onEliasTrip && ctxObj.onEliasTrip(this);
         return;
       }
     }
 
-    this.state = this.speedMul > 1.6 ? 'overlove' : (adx < 90 ? 'reach' : 'chase');
+    this.state = this.overlove ? 'overlove' : (adist < this.desiredGap + 50 ? 'reach' : 'chase');
     if (Math.abs(this.vx) > 30) this.runPhase += Math.abs(this.vx) * 0.0009 + 0.02;
+    else this.runPhase += dt * 2; // gentle idle breathing so the cycle never freezes
 
     // emoji barrage
     this.emojiTimer -= dt;
-    const cadence = this.speedMul > 1.6 ? 0.5 : 1.0;
-    if (this.emojiTimer <= 0 && adx < 560) {
+    const cadence = this.overlove ? 0.5 : 1.0;
+    if (this.emojiTimer <= 0 && adist < 560) {
       this.emojiTimer = Util.rand(1.4, 2.6) * cadence;
       ctxObj && ctxObj.emitEmoji && ctxObj.emitEmoji(this);
     }

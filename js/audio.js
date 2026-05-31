@@ -158,6 +158,11 @@ const Audio2 = (() => {
         break;
       }
       case 'select': blip(740, 0.06, 'square', 0.18, master); break;
+      case 'bounce': {
+        const o = blip(300, 0.2, 'sine', 0.2, master);
+        if (o) o.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 0.18);
+        break;
+      }
       case 'djump': {
         const o = blip(620, 0.14, 'triangle', 0.18, master);
         if (o) o.frequency.exponentialRampToValueAtTime(1240, ctx.currentTime + 0.13);

@@ -1,18 +1,19 @@
 /* =========================================================================
-   levels.js — data for the five worlds. Each level is a long horizontal
-   stage. Solids = ground segments + floating platforms (AABB rects).
-   Pits are gaps in the ground. Props are background narrative details.
+   levels.js — data for the five worlds. Each stage is a long horizontal
+   run. Solids = ground segments + floating platforms (AABB rects).
+   Design rules (cleanup pass):
+     - every pit gap is crossed by exactly one aid (platform / mover / bouncer)
+     - platforms are purposeful: a crossing, a perch for a pickup, or a climb
+     - no filler / over-layered geometry; clear jump rhythm
+     - collectibles sit on or just above a platform; chickens on perches
    ========================================================================= */
 'use strict';
 
 const GY = 472;          // ground top (y)
 const GROUND_H = 120;
 
-// helper: a solid rect
 function R(x, y, w, h) { return { x, y, w, h }; }
-// helper: a ground segment from x0..x1
 function ground(x0, x1) { return R(x0, GY, x1 - x0, GROUND_H); }
-// floating platform; y is top
 function plat(x, y, w) { return R(x, y, w, 20); }
 
 const LEVELS = [
@@ -25,30 +26,24 @@ const LEVELS = [
     goalX: 4300,
     worldEndX: 4600,
     solids: [
-      ground(-40, 1180),
-      ground(1320, 2200),
-      ground(2360, 3200),
-      ground(3360, 4600),
-      plat(1180, GY - 110, 140),
-      plat(1330, GY - 170, 120),
-      plat(2210, GY - 120, 150),
-      plat(2520, GY - 200, 120),
-      plat(2820, GY - 150, 120),
-      plat(3210, GY - 110, 150),
-      plat(3700, GY - 170, 140),
-      plat(4000, GY - 240, 120),
+      ground(-40, 1180), ground(1320, 2200), ground(2360, 3200), ground(3360, 4600),
+      plat(2230, GY - 80, 150),    // bridge the 2200–2360 gap
+      plat(3230, GY - 90, 160),    // bridge the 3200–3360 gap
+      plat(1320, GY - 160, 130),   // croissant + chicken perch
+      plat(3950, GY - 160, 140),   // hoodie + chicken perch
     ],
-    chickens: [{ x: 1360, y: GY - 210 }, { x: 4020, y: GY - 280 }],
-    movers: [{ x: 1180, y: GY - 90, w: 110, axis: 'x', range: 90, speed: 1.1 }],
+    movers: [{ x: 1190, y: GY - 70, w: 140, axis: 'x', range: 60, speed: 1.1 }], // crosses 1180–1320
+    bouncers: [{ x: 2520, y: GY, w: 84 }],                                       // launches up to the secret note
+    chickens: [{ x: 1340, y: GY - 250 }, { x: 3930, y: GY - 250 }],
     collectibles: [
-      { x: 1335, y: GY - 250, kind: 'croissant' },
-      { x: 2540, y: GY - 250, kind: 'letter' },     // hidden romantic note up high
-      { x: 4030, y: GY - 320, kind: 'hoodie' },
+      { x: 1400, y: GY - 250, kind: 'croissant' },
+      { x: 2540, y: GY - 190, kind: 'letter' },   // hidden romantic note, reached by the bounce pad
+      { x: 4000, y: GY - 250, kind: 'hoodie' },
     ],
     emojis: [
-      { x: 900, y: GY - 60, text: 'Good morning Lou ☀️' },
-      { x: 2600, y: GY - 250, text: 'are you awake?' },
-      { x: 3500, y: GY - 60, kind: '🥺', w: 56, h: 56 },
+      { x: 760, y: GY - 60, text: 'Good morning Lou ☀️' },
+      { x: 2640, y: GY - 60, text: 'are you awake?' },
+      { x: 3520, y: GY - 60, kind: '🥺', w: 56, h: 56 },
     ],
     props: [
       { type: 'locker', x: 300, y: GY }, { type: 'locker', x: 360, y: GY },
@@ -77,34 +72,28 @@ const LEVELS = [
     goalX: 4500,
     worldEndX: 4800,
     solids: [
-      ground(-40, 1000),
-      ground(1160, 1900),
-      ground(2060, 2700),
-      ground(2900, 3500),
-      ground(3700, 4800),
-      plat(1000, GY - 120, 130),
-      plat(1240, GY - 190, 120),
-      plat(1900, GY - 130, 130),
-      plat(2700, GY - 140, 130),
-      plat(2980, GY - 210, 120),
-      plat(3260, GY - 150, 120),
-      plat(3520, GY - 120, 150),
-      plat(3950, GY - 200, 130),
+      ground(-40, 1000), ground(1160, 1900), ground(2060, 2700), ground(2900, 3500), ground(3700, 4800),
+      plat(1910, GY - 90, 150),    // bridge 1900–2060
+      plat(3540, GY - 90, 150),    // bridge 3500–3700
+      plat(1240, GY - 160, 130),   // photo + chicken perch
+      plat(2960, GY - 160, 140),   // croissant + chicken perch
+      plat(3940, GY - 160, 140),   // ticket perch
     ],
-    chickens: [{ x: 1270, y: GY - 230 }, { x: 3000, y: GY - 250 }],
     movers: [
-      { x: 1040, y: GY - 150, w: 110, axis: 'y', range: 70, speed: 1.3 },
-      { x: 2760, y: GY - 160, w: 110, axis: 'x', range: 110, speed: 1.0 },
+      { x: 1010, y: GY - 70, w: 150, axis: 'x', range: 70, speed: 1.0 },   // crosses 1000–1160
+      { x: 2710, y: GY - 80, w: 150, axis: 'x', range: 100, speed: 1.0 },  // crosses 2700–2900
     ],
+    bouncers: [{ x: 2300, y: GY, w: 84 }],
+    chickens: [{ x: 1240, y: GY - 250 }, { x: 2960, y: GY - 250 }],
     collectibles: [
-      { x: 1280, y: GY - 270, kind: 'photo' },
-      { x: 2990, y: GY - 290, kind: 'croissant' },
-      { x: 3970, y: GY - 280, kind: 'ticket' },
+      { x: 1300, y: GY - 250, kind: 'photo' },
+      { x: 3010, y: GY - 250, kind: 'croissant' },
+      { x: 3990, y: GY - 250, kind: 'ticket' },
     ],
     emojis: [
       { x: 700, y: GY - 60, text: 'I booked beach 🏖️' },
       { x: 2300, y: GY - 60, kind: '😘', w: 56, h: 56 },
-      { x: 3300, y: GY - 200, text: 'one couple photo?' },
+      { x: 3300, y: GY - 60, text: 'one couple photo?' },
     ],
     props: [
       { type: 'umbrella', x: 250, y: GY }, { type: 'towel', x: 450, y: GY },
@@ -130,41 +119,32 @@ const LEVELS = [
     goalX: 4400,
     worldEndX: 4700,
     solids: [
-      ground(-40, 800),
-      ground(980, 1500),
-      ground(1680, 2400),
-      ground(2580, 3300),
-      ground(3500, 4700),
-      // towers of folded clothes act as stepped platforms
-      plat(800, GY - 100, 140),
-      plat(1040, GY - 170, 110),
-      plat(1300, GY - 240, 120),
-      plat(1560, GY - 150, 120),
-      plat(2000, GY - 120, 130),
-      plat(2300, GY - 210, 120),
-      plat(2620, GY - 160, 130),
-      plat(2950, GY - 250, 120),
-      plat(3250, GY - 140, 130),
-      plat(3800, GY - 200, 130),
-      plat(4080, GY - 280, 120),
+      ground(-40, 800), ground(980, 1500), ground(1680, 2400), ground(2580, 3300), ground(3500, 4700),
+      plat(810, GY - 80, 170),     // bridge 800–980
+      plat(1510, GY - 90, 170),    // bridge 1500–1680
+      plat(3320, GY - 90, 180),    // bridge 3300–3500
+      plat(1280, GY - 150, 120),   // climb step toward the hoodie
+      plat(1760, GY - 150, 130),   // base of the optional wall-jump shaft
+      plat(2960, GY - 160, 140),   // croissant + chicken perch
     ],
-    chickens: [{ x: 1330, y: GY - 280 }, { x: 2980, y: GY - 290 }],
-    // OPTIONAL wall-jump shaft above the ground (secret); main route stays clear
+    // OPTIONAL wall-jump shaft (secret); the main route stays clear below it
     walls: [R(1772, GY - 330, 22, 180), R(1858, GY - 330, 22, 180)],
-    movers: [{ x: 2300, y: GY - 130, w: 100, axis: 'y', range: 90, speed: 1.4 }],
+    movers: [{ x: 2410, y: GY - 80, w: 160, axis: 'x', range: 90, speed: 1.2 }], // crosses 2400–2580
+    bouncers: [],
+    chickens: [{ x: 1280, y: GY - 240 }, { x: 2960, y: GY - 250 }],
     collectibles: [
-      { x: 1335, y: GY - 320, kind: 'hoodie' },
-      { x: 1820, y: GY - 372, kind: 'letter' },      // reward at the top of the shaft
-      { x: 2990, y: GY - 330, kind: 'croissant' },
+      { x: 1320, y: GY - 240, kind: 'hoodie' },
+      { x: 1815, y: GY - 360, kind: 'letter' },   // reward at the top of the shaft
+      { x: 3000, y: GY - 250, kind: 'croissant' },
     ],
     emojis: [
       { x: 600, y: GY - 60, kind: '😔', w: 56, h: 56 },
-      { x: 1900, y: GY - 60, text: 'I matched your socks' },
-      { x: 3400, y: GY - 60, text: 'by color AND mood' },
+      { x: 2000, y: GY - 60, text: 'I matched your socks' },
+      { x: 3000, y: GY - 60, text: 'by color AND mood' },
     ],
     props: [
       { type: 'laundry', x: 200, y: GY }, { type: 'laundry', x: 500, y: GY },
-      { type: 'iron', x: 1750, y: GY }, { type: 'laundry', x: 2700, y: GY },
+      { type: 'iron', x: 1700, y: GY }, { type: 'laundry', x: 2700, y: GY },
       { type: 'iron', x: 3600, y: GY }, { type: 'laundry', x: 4200, y: GY },
     ],
     chase: { enabled: true, startX: -260, speed: 204 },
@@ -186,41 +166,28 @@ const LEVELS = [
     goalX: 4600,
     worldEndX: 4900,
     solids: [
-      ground(-40, 700),
-      ground(900, 1300),
-      ground(1500, 2000),
-      ground(2200, 2800),
-      ground(3000, 3600),
-      ground(3850, 4900),
-      plat(700, GY - 110, 120),
-      plat(960, GY - 190, 110),
-      plat(1220, GY - 260, 110),
-      plat(1480, GY - 150, 120),
-      plat(1820, GY - 220, 110),
-      plat(2120, GY - 130, 120),
-      plat(2480, GY - 210, 110),
-      plat(2780, GY - 280, 110),
-      plat(3120, GY - 150, 120),
-      plat(3460, GY - 230, 110),
-      plat(3760, GY - 300, 110),
-      plat(4100, GY - 180, 130),
+      ground(-40, 700), ground(900, 1300), ground(1500, 2000), ground(2200, 2800), ground(3000, 3600), ground(3850, 4900),
+      plat(710, GY - 90, 160),     // bridge 700–900
+      plat(2010, GY - 90, 160),    // bridge 2000–2200
+      plat(2810, GY - 90, 160),    // bridge 2800–3000
+      plat(3610, GY - 100, 140),   // bridge 3600–3850 (step 1)
+      plat(3740, GY - 185, 120),   // bridge 3600–3850 (step 2) + photo perch
+      plat(1220, GY - 160, 120),   // letter perch
+      plat(2780, GY - 190, 120),   // letter perch
     ],
-    chickens: [{ x: 1240, y: GY - 300 }, { x: 2800, y: GY - 320 }, { x: 3780, y: GY - 340 }],
-    movers: [
-      { x: 1480, y: GY - 150, w: 96, axis: 'y', range: 100, speed: 1.5 },
-      { x: 3120, y: GY - 150, w: 96, axis: 'x', range: 120, speed: 1.2 },
-    ],
+    movers: [{ x: 1310, y: GY - 90, w: 160, axis: 'x', range: 100, speed: 1.2 }], // crosses 1300–1500
+    bouncers: [{ x: 2300, y: GY, w: 84 }],
+    chickens: [{ x: 1240, y: GY - 250 }, { x: 2800, y: GY - 280 }, { x: 3760, y: GY - 290 }],
     collectibles: [
-      { x: 1240, y: GY - 340, kind: 'letter' },
-      { x: 2800, y: GY - 360, kind: 'letter' },
-      { x: 3780, y: GY - 380, kind: 'photo' },
+      { x: 1180, y: GY - 250, kind: 'letter' },
+      { x: 2820, y: GY - 280, kind: 'letter' },
+      { x: 3770, y: GY - 280, kind: 'photo' },
     ],
     emojis: [
       { x: 500, y: GY - 60, text: 'why you ignore me?' },
       { x: 1350, y: GY - 60, kind: '😭', w: 58, h: 58 },
       { x: 2050, y: GY - 60, text: 'seen 14:02' },
-      { x: 2900, y: GY - 60, kind: '😭', w: 58, h: 58 },
-      { x: 3650, y: GY - 60, text: 'k.' },
+      { x: 3050, y: GY - 60, kind: '😭', w: 58, h: 58 },
     ],
     props: [
       { type: 'notif', x: 300, y: GY - 230 }, { type: 'notif', x: 1100, y: GY - 320 },
@@ -245,35 +212,24 @@ const LEVELS = [
     goalX: 5000,
     worldEndX: 5300,
     solids: [
-      ground(-40, 900),
-      ground(1100, 1700),
-      ground(1900, 2500),
-      ground(2700, 3300),
-      ground(3500, 4100),
-      ground(4300, 5300),
-      plat(900, GY - 120, 150),
-      plat(1180, GY - 200, 120),
-      plat(1700, GY - 130, 140),
-      plat(1980, GY - 210, 120),
-      plat(2280, GY - 150, 120),
-      plat(2560, GY - 230, 120),
-      plat(2860, GY - 160, 120),
-      plat(3160, GY - 240, 120),
-      plat(3560, GY - 140, 140),
-      plat(3860, GY - 220, 120),
-      plat(4140, GY - 160, 130),
+      ground(-40, 900), ground(1100, 1700), ground(1900, 2500), ground(2700, 3300), ground(3500, 4100), ground(4300, 5300),
+      plat(910, GY - 90, 150),     // bridge 900–1100
+      plat(1710, GY - 90, 150),    // bridge 1700–1900
+      plat(2510, GY - 90, 150),    // bridge 2500–2700 (inside the dream zone)
+      plat(3310, GY - 90, 160),    // bridge 3300–3500
+      plat(1180, GY - 160, 120),   // ticket perch
+      plat(2560, GY - 160, 120),   // croissant perch (dream)
+      plat(3880, GY - 160, 130),   // ticket perch
     ],
-    chickens: [{ x: 1200, y: GY - 240 }, { x: 2580, y: GY - 270 }, { x: 3880, y: GY - 260 }],
-    movers: [
-      { x: 1700, y: GY - 150, w: 110, axis: 'x', range: 120, speed: 1.0 },
-      { x: 2700, y: GY - 170, w: 100, axis: 'y', range: 90, speed: 1.3 },
-    ],
+    movers: [{ x: 4110, y: GY - 90, w: 170, axis: 'x', range: 90, speed: 1.0 }], // crosses 4100–4300
+    bouncers: [{ x: 3700, y: GY, w: 84 }],
     // a dreamlike low-gravity stretch where Lou imagines arriving in peace
-    dreamZones: [{ x0: 2280, x1: 3300 }],
+    dreamZones: [{ x0: 2300, x1: 3300 }],
+    chickens: [{ x: 1200, y: GY - 250 }, { x: 2560, y: GY - 250 }, { x: 3900, y: GY - 250 }],
     collectibles: [
-      { x: 1210, y: GY - 280, kind: 'ticket' },
-      { x: 2580, y: GY - 310, kind: 'croissant' },
-      { x: 3890, y: GY - 300, kind: 'ticket' },
+      { x: 1210, y: GY - 250, kind: 'ticket' },
+      { x: 2580, y: GY - 250, kind: 'croissant' },
+      { x: 3890, y: GY - 250, kind: 'ticket' },
     ],
     emojis: [
       { x: 600, y: GY - 60, text: 'wait for me ❤️' },

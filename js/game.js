@@ -78,6 +78,13 @@ class Game {
       this.solids.push(solid);
       return Object.assign({ solid, base: { x: m.x, y: m.y }, phase: m.phase || 0 }, m);
     });
+    // bounce pads (trampolines) — dynamic vertical traversal.
+    // top sits 16px above the given ground y so it's hit before the ground.
+    this.bouncers = (lv.bouncers || []).map(b => {
+      const solid = { x: b.x, y: (b.y - 16), w: b.w || 70, h: 16, oneWay: true, bounce: true };
+      this.solids.push(solid);
+      return solid;
+    });
 
     this.lou = new Lou(lv.spawn.x, lv.spawn.y);
     this.lastSafe = { x: lv.spawn.x, y: lv.spawn.y };
@@ -85,7 +92,8 @@ class Game {
     this.emojis = lv.emojis.map(e => new EmojiHazard(e.x, e.y, e));
     this.bananas = [];
     this.collectibles = (lv.collectibles || []).map(c => new Collectible(c.x, c.y, c.kind));
-    this.elias = lv.chase.enabled ? new Elias(lv.chase.startX, GY - 76, { speed: lv.chase.speed }) : null;
+    // start a consistent, readable distance behind Lou (the rubber-band keeps him there)
+    this.elias = lv.chase.enabled ? new Elias(lv.spawn.x - 300, GY - 76, { speed: lv.chase.speed }) : null;
 
     // environmental life
     this.pigeons = [];
@@ -226,8 +234,14 @@ class Game {
       if (this.overloveTimer <= 0) { this.overloveCd = 6; this.pressure = 0.25; if (elias) elias.speedMul = 1; this.bark('elias', 'oh no she left', elias); }
     }
 
-    // Elias speed from emotion
-    if (elias) elias.speedMul = this.overloveTimer > 0 ? 2.0 : (1 + this.pressure * 0.45);
+    // Elias chase parameters from emotion (rubber-band gap + fair speed cap)
+    if (elias) {
+      const ov = this.overloveTimer > 0;
+      elias.overlove = ov;
+      // gap shrinks as pressure rises: stays readable, closes for the kill in overlove
+      elias.desiredGap = ov ? 6 : Util.lerp(250, 90, this.pressure);
+      elias.maxSpeed = ov ? 460 : 380;
+    }
 
     // ---- Elias ----
     if (elias) {
@@ -362,6 +376,16 @@ class Game {
     if (this.elias) for (let k = 0; k < 6; k++) this._throwEmoji(this.elias, true);
   }
 
+  // called from physics when an entity lands on a bounce pad
+  onBounce(e, s) {
+    s.hit = this.t;
+    if (e === this.lou) { this.lou.jumps = 0; this.lou.sx = 0.7; this.lou.sy = 1.4; }
+    Audio2.sfx('bounce');
+    this.fx.ring(e.x + e.w / 2, s.y, 'rgba(180,255,200,0.9)');
+    this.fx.sparkle(e.x + e.w / 2, s.y, 6, '#bfffd0');
+    this.shake = Math.max(this.shake, 3);
+  }
+
   _throwEmoji(elias, flood) {
     const lou = this.lou;
     const kind = Util.pick(['❤️', '😭', '🥺', '😘', '😔']);
@@ -376,13 +400,21 @@ class Game {
 
   _followCamera(dt) {
     const lou = this.lou;
-    const look = lou.dir * 90 + lou.vx * 0.12;
+    const p = this.overloveTimer > 0 ? 1 : this.pressure;
+    // look-ahead eases off as tension rises, leaving room to see Elias behind
+    const look = (lou.dir * 90 + lou.vx * 0.1) * (1 - p * 0.6);
     let tx = lou.cx - W / 2 + look;
+    // during the chase, drift toward the midpoint so BOTH are framed
+    if (this.elias && this.elias.active && p > 0.15) {
+      const mid = (lou.cx + this.elias.cx) / 2;
+      tx = Util.lerp(tx, mid - W / 2, Util.clamp(p * 0.6, 0, 0.5));
+    }
     tx = Util.clamp(tx, 0, Math.max(0, this.level.worldEndX - W));
-    const k = this.overloveTimer > 0 ? 9 : 6;
-    this.cam.x = Util.approach(this.cam.x, tx, Math.min(1, k * dt));
+    // critically-damped, frame-rate-independent smoothing (no jitter)
+    const k = this.overloveTimer > 0 ? 7 : 5;
+    this.cam.x = Util.approach(this.cam.x, tx, 1 - Math.exp(-k * dt));
     const targetY = Util.clamp((lou.y + lou.h) - H * 0.72, -120, 0);
-    this.cam.y = Util.approach(this.cam.y, targetY, Math.min(1, 5 * dt));
+    this.cam.y = Util.approach(this.cam.y, targetY, 1 - Math.exp(-5 * dt));
   }
 
   // ---- GOAL CUTSCENE -------------------------------------------------
@@ -553,12 +585,32 @@ class Game {
     for (const s of this.solids) {
       const sx = s.x - this.cam.x, sy = s.y - this.cam.y;
       if (sx > W + 40 || sx + s.w < -40) continue;
+      if (s.bounce) { this._drawBouncer(ctx, s, sx, sy); continue; }
       const isGround = s.h > 60;
       Util.roundRect(ctx, sx, sy, s.w, s.h, isGround ? 0 : 8); ctx.fillStyle = pal.body; ctx.fill();
       ctx.fillStyle = pal.top; Util.roundRect(ctx, sx, sy, s.w, isGround ? 12 : 8, isGround ? 0 : 8); ctx.fill();
       ctx.fillStyle = pal.edge; ctx.fillRect(sx, sy + (isGround ? 12 : 8), s.w, 2);
       if (s.mover) { ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(sx + 4, sy - 3, s.w - 8, 3); }
     }
+  }
+
+  _drawBouncer(ctx, s, sx, sy) {
+    const recent = this.t - (s.hit || -1);
+    const squish = recent < 0.18 ? (0.18 - recent) / 0.18 : 0;  // compress on hit
+    ctx.save();
+    // springs
+    ctx.strokeStyle = '#9aa6b2'; ctx.lineWidth = 3;
+    const coilH = 14 - squish * 8;
+    for (const cx of [sx + 12, sx + s.w - 12]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 3; i++) { const yy = sy + 14 - (i / 3) * coilH; ctx.lineTo(cx + (i % 2 ? 5 : -5), yy); }
+      ctx.stroke();
+    }
+    // pad
+    const padY = sy + 2 + squish * 6;
+    Util.roundRect(ctx, sx, padY, s.w, 10, 5); ctx.fillStyle = '#ff5d8f'; ctx.fill();
+    Util.roundRect(ctx, sx + 3, padY + 2, s.w - 6, 3, 2); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+    ctx.restore();
   }
 
   _renderGoal(ctx) {

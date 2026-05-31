@@ -71,10 +71,16 @@ Determined by how often Elias caught you across the whole run:
 
 ## Mechanics
 
-- **The constant chase** — Elias is *always* after you, with a real state
-  machine: `chase → reach → overlove`, plus `trip`, `stunned`, `confused`. He
-  pathfinds (jumps walls + gaps proactively), reaches with grabby hands, and
-  dramatically faceplants for "close call" breathing room.
+- **The constant chase** — Elias is *always* a stable, on-screen presence behind
+  Lou. He uses a **rubber-band** model: he tracks Lou's own velocity plus a
+  proportional catch-up term, holding a readable gap that shrinks as pressure
+  rises — so he never falls infinitely behind *or* teleports. A safety net
+  quietly re-anchors him if he ever falls in a pit or drifts fully off-screen,
+  so the pursuit can never desync from the level. State machine: `chase → reach
+  → overlove`, plus `trip`, `stunned`, `confused`; he pathfinds (jumps walls +
+  gaps proactively), reaches with grabby hands, and faceplants for close calls.
+- **Bounce pads** — trampolines that launch Lou (and a comically airborne Elias)
+  high for vertical traversal and reaching secrets.
 - **Emotional Pressure meter** — the longer Elias stays close, the higher it
   climbs: music intensifies, the camera zooms, the screen darkens, Lou panics
   (sweat + wide eyes), and Elias speeds up. Fill it and **Overlove Mode** kicks
@@ -142,7 +148,9 @@ surface without a browser:
 
 ```
 node test_harness.js   # title -> all 5 worlds -> ending, hammering inputs
-node test_units.js     # catch/singe, chicken, emoji, pause, ending variants
+node test_units.js     # catch/singe, chicken, banana, dash, double-jump,
+                       #   second-degree, overlove, one-way/moving/bounce collision
+node test_chase.js     # regression: Elias stays bounded + on-screen while Lou sprints
 ```
 
 ---

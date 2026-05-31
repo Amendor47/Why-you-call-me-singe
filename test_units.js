@@ -136,5 +136,11 @@ const rider = { x: 40, y: 78, w: 20, h: 20, vx: 0, vy: 1800, onGround: false };
 moveAndCollide(rider, [mp], 1 / 60);
 check('rider carried by moving platform', rider.onGround && Math.abs(rider.x - 47) < 0.001);
 
+// --- bounce pad launches upward ---
+const bp = { x: 0, y: 100, w: 80, h: 16, oneWay: true, bounce: true };
+const faller = { x: 30, y: 60, w: 20, h: 20, vx: 0, vy: 1800, onGround: false };
+const binfo = moveAndCollide(faller, [bp], 1 / 60);
+check('bounce pad launches the faller upward', faller.vy < 0 && binfo.bounced === true && !faller.onGround);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
